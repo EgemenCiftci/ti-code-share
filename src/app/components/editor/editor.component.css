@@ -1,35 +1,121 @@
 :host {
-    display: flex;
-    height: 100%;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
-.left {
-    flex: 1;
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 14px;
+  height: 100%;
+  padding: clamp(10px, 2vw, 24px);
 }
 
-.right {
-    width: 240px;
-    height: 100%;
-    padding: 0.5em;
-    background-color: black;
+.editor-panel,
+.room-panel {
+  background: #151f30;
+  border: 1px solid #29364b;
+  border-radius: 12px;
+}
+
+.editor-panel {
+  position: relative;
+  min-height: 360px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 ngx-monaco-editor {
-    width: 100%;
-    height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-mat-form-field {
-    margin-bottom: 8px;
+.room-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
 }
 
-.user-div {
-    display: flex; 
-    align-items: center;
-    height: 32px;
-    background-color: black;
-    border-radius: 8px;
-    padding-left: 16px;
-    text-align: left;
-    margin-bottom: 8px;
+.room-header h1 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+
+.share-button {
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: #b4d7ff;
+  color: #142a47;
+  font-weight: 650;
+}
+
+.share-button:hover:not(:disabled) { background: #d3e8ff; }
+.share-button:disabled { opacity: 0.55; }
+
+.share-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.share-status {
+  margin: 8px 0 0;
+  color: #c2cede;
+  font-size: 13px;
+}
+
+.participants h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  color: #c2cede;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.participants ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participants li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding-block: 4px;
+}
+
+.participant-dot {
+  flex: 0 0 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #aab9cf;
+}
+
+.participant-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  .workspace {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(360px, 65dvh) auto;
+  }
+
+  .participants ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
 }
