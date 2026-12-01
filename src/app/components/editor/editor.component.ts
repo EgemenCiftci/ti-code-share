@@ -53,6 +53,7 @@ export class EditorComponent implements OnInit, OnDestroy {
   private usersRef!: DatabaseReference;
   usersMap: Map<string, User> = new Map();
   private editor?: MonacoStandaloneCodeEditor;
+  private applyingDatabaseCode = false;
   private key?: string;
   private currentUser?: User;
   private userUnsubscribesMap: Map<string, Unsubscribe> = new Map();
@@ -84,8 +85,6 @@ export class EditorComponent implements OnInit, OnDestroy {
         }
       });
 
-    const codeControl = this.formGroup.get('code');
-
     this.route.paramMap
       .pipe(takeUntil(this.destroy$))
       .subscribe(async params => {
@@ -108,7 +107,7 @@ export class EditorComponent implements OnInit, OnDestroy {
 
         await set(child(this.usersRef, this.currentUser.code), this.currentUser);
 
-        codeControl?.patchValue(await this.getCode());
+        this.applyDatabaseCode(await this.getCode());
 
         onValue(this.languageRef, f => {
           if (languageControl && f.val() !== languageControl.value) {
@@ -117,9 +116,7 @@ export class EditorComponent implements OnInit, OnDestroy {
         });
 
         onValue(this.codeRef, f => {
-          if (codeControl && f.val() !== codeControl.value) {
-            codeControl.patchValue(f.val() ?? this.defaultCode);
-          }
+          this.applyDatabaseCode(f.val() ?? this.defaultCode);
         });
 
         onChildAdded(this.usersRef, f => {
@@ -210,19 +207,25 @@ export class EditorComponent implements OnInit, OnDestroy {
       }
     });
 
-    editor.onDidChangeModelContent((event) => {
-      event.changes.forEach(change => {
-        if (change.text && change.rangeLength === 0) {
-          if (this.codeRef) {
-            set(this.codeRef, editor.getValue());
-          }
-        } else if (!change.text && change.rangeLength > 0) {
-          if (this.codeRef) {
-            set(this.codeRef, editor.getValue());
-          }
-        }
-      });
+    editor.onDidChangeModelContent(() => {
+      if (this.codeRef && !this.applyingDatabaseCode) {
+        set(this.codeRef, editor.getValue());
+      }
     });
+  }
+
+  private applyDatabaseCode(code: string): void {
+    const codeControl = this.formGroup.get('code');
+    if (!codeControl || codeControl.value === code) {
+      return;
+    }
+
+    this.applyingDatabaseCode = true;
+    try {
+      codeControl.patchValue(code);
+    } finally {
+      this.applyingDatabaseCode = false;
+    }
   }
 
   private async getCode(): Promise<string> {
