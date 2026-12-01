@@ -1,29 +1,38 @@
-<ng-container class="left" [formGroup]="formGroup">
-  <ngx-monaco-editor formControlName="code" [options]="editorOptions" (init)="editorInit($event)"></ngx-monaco-editor>
-</ng-container>
-<form [formGroup]="formGroup" class="editor-form right">
-  <mat-form-field appearance="fill">
-    <mat-label>User Name</mat-label>
-    <input matInput formControlName="userName">
-  </mat-form-field>
+<div class="workspace" [formGroup]="formGroup">
+  <section class="editor-panel" aria-label="Code editor">
+    <ngx-monaco-editor formControlName="code" [options]="editorOptions" (init)="editorInit($event)"></ngx-monaco-editor>
+  </section>
 
-  <mat-form-field appearance="fill">
-    <mat-label>Key</mat-label>
-    <input matInput formControlName="key">
-  </mat-form-field>
-
-  <mat-form-field appearance="fill">
-    <mat-label>Language</mat-label>
-    <mat-select formControlName="language">
-      @for (entry of languageEntries; track entry) {
-      <mat-option [value]="entry[0]">
-        {{entry[1]}}
-      </mat-option>
+  <aside class="room-panel" aria-label="Room controls">
+    <div class="room-header">
+      <h1>Room</h1>
+      <button class="share-button" type="button" (click)="copyRoomLink()" [disabled]="!formGroup.get('key')?.value">
+        Copy invite link
+      </button>
+      @if (shareStatus) {
+        <p class="share-status" role="status">{{ shareStatus }}</p>
       }
-    </mat-select>
-  </mat-form-field>
+    </div>
 
-  @for (entry of usersMap; track entry[0]) {
-  <div class="user-div" [matTooltip]="entry[1].name" [style.backgroundColor]="entry[1].color">{{entry[1].name}}</div>
-  }
-</form>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Language</mat-label>
+      <mat-select formControlName="language">
+        @for (entry of languageEntries; track entry[0]) {
+          <mat-option [value]="entry[0]">{{ entry[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <section class="participants" aria-label="Participants">
+      <h2>Participants <span>{{ usersMap.size }}</span></h2>
+      <ul>
+        @for (entry of usersMap; track entry[0]) {
+          <li>
+            <span class="participant-dot" [style.background-color]="entry[1].color" aria-hidden="true"></span>
+            <span class="participant-name">{{ entry[1].name }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  </aside>
+</div>

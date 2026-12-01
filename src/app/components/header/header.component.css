@@ -1,3 +1,49 @@
-.spacer {
-    flex: 1 1 auto;
+.app-toolbar {
+  gap: 12px;
+  min-height: 60px;
+  padding-inline: clamp(12px, 3vw, 32px);
+  border-bottom: 1px solid #29364b;
+  background: #151f30;
+  color: #edf4ff;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: #263d5d;
+  color: #b7dcff;
+  font: 700 15px monospace;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.spacer { flex: 1; }
+
+nav {
+  display: flex;
+  gap: 2px;
+}
+
+nav button {
+  min-width: 0;
+  padding-inline: 10px;
+  color: #c2cede;
+}
+
+nav button.active {
+  background: #283d59;
+  color: #e6f3ff;
+}
+
+@media (max-width: 420px) {
+  .app-toolbar { gap: 6px; }
+  .brand-mark { display: none; }
+  nav button { padding-inline: 7px; }
 }

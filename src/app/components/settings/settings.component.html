@@ -1,10 +1,10 @@
-<form [formGroup]="formGroup" class="p-3">
-  <mat-form-field appearance="fill">
-    <mat-label>User Name</mat-label>
+<form [formGroup]="formGroup" class="settings-card">
+  <h1>Editor settings</h1>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Display name</mat-label>
     <input matInput formControlName="userName">
   </mat-form-field>
-  <br />
-  <mat-form-field appearance="fill">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Theme</mat-label>
     <mat-select formControlName="theme">
       @for (entry of themeEntries; track entry) {
@@ -14,9 +14,8 @@
       }
     </mat-select>
   </mat-form-field>
-  <br />
-  <mat-form-field appearance="fill">
-    <mat-label>Color</mat-label>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Cursor color</mat-label>
     <mat-select formControlName="color">
       <mat-select-trigger>
         <span class="color-box"
@@ -29,7 +28,8 @@
       }
     </mat-select>
   </mat-form-field>
-  <br />
-  <button mat-raised-button color="primary" (click)="saveClick()" [disabled]="formGroup.invalid">Save</button>
-  <button class="cancel-button" mat-raised-button color="warn" (click)="cancelClick()">Cancel</button>
+  <div class="settings-actions">
+    <button type="button" mat-raised-button color="primary" (click)="saveClick()" [disabled]="formGroup.invalid">Save</button>
+    <button type="button" mat-button (click)="cancelClick()">Cancel</button>
+  </div>
 </form>

@@ -1,13 +1,13 @@
-<mat-toolbar color="primary">
-    <mat-icon style="margin-right: 10px;">code</mat-icon>
-    <span>TI Code Share</span>
+<mat-toolbar class="app-toolbar">
+    <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+    <span class="brand-name">TI Code Share</span>
     <span class="spacer"></span>
     <nav>
-        <button mat-flat-button color="primary" [routerLink]="['/editor', key()]" routerLinkActive="active"
+        <button mat-button [routerLink]="['/editor', key()]" routerLinkActive="active"
             ariaCurrentWhenActive="page">Editor</button>
-        <button mat-flat-button color="primary" [routerLink]="['/settings', key()]" routerLinkActive="active"
+        <button mat-button [routerLink]="['/settings', key()]" routerLinkActive="active"
             ariaCurrentWhenActive="page">Settings</button>
-        <button mat-flat-button color="primary" routerLink="/about" routerLinkActive="active"
+        <button mat-button routerLink="/about" routerLinkActive="active"
             ariaCurrentWhenActive="page">About</button>
     </nav>
 </mat-toolbar>
