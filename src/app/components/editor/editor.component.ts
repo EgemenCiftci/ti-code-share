@@ -58,6 +58,17 @@ export class EditorComponent implements OnInit, OnDestroy {
   private currentUser?: User;
   private userUnsubscribesMap: Map<string, Unsubscribe> = new Map();
 
+  shareStatus = '';
+
+  async copyRoomLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      this.shareStatus = 'Invite link copied.';
+    } catch {
+      this.shareStatus = 'Copy the invite link from your address bar.';
+    }
+  }
+
   formGroup: FormGroup = new FormGroup({
     userName: new FormControl({ value: localStorage.getItem('userName') ?? '', disabled: true }),
     key: new FormControl({ value: '', disabled: true }),
