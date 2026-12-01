@@ -1,0 +1,12 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color-scheme: dark;
+  color: #e6edf7;
+  background: #101725;
+}
+
+app-header {
+  flex: 0 0 auto;
+}
