@@ -1,6 +1,6 @@
 import { Component, HostListener, inject, OnDestroy, OnInit, Renderer2 } from '@angular/core';
 import { MonacoEditorConstructionOptions, MonacoStandaloneCodeEditor, MonacoEditorModule } from '@materia-ui/ngx-monaco-editor';
-import { Database, ref, set, onValue, DatabaseReference, get, child, remove, onChildAdded, onChildRemoved, Unsubscribe, update } from '@angular/fire/database';
+import { Database, ref, set, onValue, DatabaseReference, get, child, remove, onChildAdded, onChildChanged, onChildRemoved, Unsubscribe, update } from '@angular/fire/database';
 import { ActivatedRoute } from '@angular/router';
 import { Languages } from '../../enums/languages';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -10,10 +10,9 @@ import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { Position } from 'src/app/models/position';
 import { User } from 'src/app/models/user';
-import { Selection } from 'src/app/models/selection';
 import { Themes } from 'src/app/enums/themes';
+import { Colors } from 'src/app/enums/colors';
 
 @Component({
   selector: 'app-editor',
@@ -40,13 +39,13 @@ export class EditorComponent implements OnInit, OnDestroy {
 
   languageEntries = Object.entries(Languages);
   themeEntries = Object.entries(Themes);
+  private readonly colors = new Map<string, string>(Object.entries(Colors));
 
   private destroy$ = new Subject<void>();
   private defaultLanguage = this.languageEntries.find(f => f[1] == Languages.csharp)?.[0] ?? '';
   private defaultCode = '';
   private defaultTheme = this.themeEntries.find(f => f[1] == Themes.vs_dark)?.[0] ?? '';
-  private defaultPosition: Position = { lineNumber: 1, column: 1 };
-  private defaultSelection: Selection = { begin: { lineNumber: 0, column: 0 }, end: { lineNumber: 0, column: 0 } };
+  private readonly participantCode = crypto.randomUUID();
   private oldDecorations: string[] | undefined;
   private languageRef?: DatabaseReference;
   private codeRef?: DatabaseReference;
@@ -56,7 +55,7 @@ export class EditorComponent implements OnInit, OnDestroy {
   private applyingDatabaseCode = false;
   private key?: string;
   private currentUser?: User;
-  private userUnsubscribesMap: Map<string, Unsubscribe> = new Map();
+  private roomSubscriptions: Unsubscribe[] = [];
 
   formGroup: FormGroup = new FormGroup({
     userName: new FormControl({ value: localStorage.getItem('userName') ?? '', disabled: true }),
@@ -88,16 +87,17 @@ export class EditorComponent implements OnInit, OnDestroy {
     this.route.paramMap
       .pipe(takeUntil(this.destroy$))
       .subscribe(async params => {
+        this.leaveRoom();
         this.key = params.get('key') ?? '';
-        const currentUserCode = localStorage.getItem('userCode') ?? '';
+        const currentUserCode = this.participantCode;
         const currentUserName = localStorage.getItem('userName') ?? '';
         const currentUserColor = localStorage.getItem('color') ?? '';
         this.currentUser = {
           code: currentUserCode,
           name: currentUserName,
           color: currentUserColor,
-          position: this.defaultPosition,
-          selection: this.defaultSelection
+          position: { lineNumber: 1, column: 1 },
+          selection: { begin: { lineNumber: 1, column: 1 }, end: { lineNumber: 1, column: 1 } }
         };
         this.usersMap.set(this.currentUser.code, this.currentUser);
         this.formGroup.get('key')?.patchValue(this.key);
@@ -105,79 +105,36 @@ export class EditorComponent implements OnInit, OnDestroy {
         this.codeRef = ref(this.database, `${this.key}/code`);
         this.usersRef = ref(this.database, `${this.key}/users`);
 
-        await set(child(this.usersRef, this.currentUser.code), this.currentUser);
-
-        this.applyDatabaseCode(await this.getCode());
-
-        onValue(this.languageRef, f => {
-          if (languageControl && f.val() !== languageControl.value) {
-            languageControl.patchValue(f.val() ?? this.defaultLanguage);
-          }
-        });
-
-        onValue(this.codeRef, f => {
-          this.applyDatabaseCode(f.val() ?? this.defaultCode);
-        });
-
-        onChildAdded(this.usersRef, f => {
-          // User added
-          const user = f.val();
-
-          if (user.code === currentUserCode) {
-            return;
-          }
-
-          this.usersMap.set(user.code, user);
-          this.addStyles(user);
-
-          const unsubscribe = onValue(child(this.usersRef, user.code), f => {
-            // User changed
-            const user = f.val();
-            const userInTheMap = this.usersMap.get(user.code);
-
-            if (userInTheMap) {
-              if (user.color !== userInTheMap.color) {
-                // User color changed
-                this.removeStyles(userInTheMap.code);
-                userInTheMap.color = user.color;
-                this.addStyles(userInTheMap);
-              }
-
-              if (user.name !== userInTheMap.name) {
-                // User name changed
-                userInTheMap.name = user.name;
-              }
-
-              userInTheMap.position = user.position;
-              userInTheMap.selection = user.selection;
-              this.updateUserOverlays(this.usersMap);
+        const usersRef = this.usersRef;
+        this.roomSubscriptions.push(
+          onValue(this.languageRef, snapshot => {
+            if (languageControl && snapshot.val() !== languageControl.value) {
+              languageControl.patchValue(snapshot.val() ?? this.defaultLanguage);
             }
-          });
+          }),
+          onValue(this.codeRef, snapshot => {
+            this.applyDatabaseCode(snapshot.val() ?? this.defaultCode);
+          }),
+          onChildAdded(usersRef, snapshot => this.updateRemoteUser(snapshot.key, snapshot.val())),
+          onChildChanged(usersRef, snapshot => this.updateRemoteUser(snapshot.key, snapshot.val())),
+          onChildRemoved(usersRef, snapshot => {
+            const code = snapshot.key;
+            if (code && code !== this.participantCode) {
+              this.usersMap.delete(code);
+              this.removeStyles(code);
+              this.updateUserOverlays();
+            }
+          })
+        );
 
-          this.userUnsubscribesMap.set(user.code, unsubscribe);
-        });
-
-        onChildRemoved(this.usersRef, f => {
-          // User removed
-          const user = f.val();
-
-          if (user.code === currentUserCode) {
-            return;
-          }
-
-          const unsubscribe = this.userUnsubscribesMap.get(user.code);
-          if (unsubscribe) {
-            unsubscribe();
-          }
-          this.usersMap.delete(user.code);
-          this.removeStyles(user.code);
-        });
+        await set(child(usersRef, currentUserCode), this.currentUser);
       });
   }
 
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+    this.leaveRoom();
   }
 
   @HostListener('window:beforeunload') unloadNotification() {
@@ -188,9 +145,11 @@ export class EditorComponent implements OnInit, OnDestroy {
 
   editorInit(editor: MonacoStandaloneCodeEditor) {
     this.editor = editor;
+    this.oldDecorations = undefined;
+    this.updateUserOverlays();
 
     editor.onDidChangeCursorPosition(e => {
-      if (this.currentUser) {
+      if (this.currentUser && !this.applyingDatabaseCode) {
         this.currentUser.position.column = e.position.column;
         this.currentUser.position.lineNumber = e.position.lineNumber;
         set(child(this.usersRef, `${this.currentUser.code}/position`), this.currentUser.position);
@@ -198,7 +157,7 @@ export class EditorComponent implements OnInit, OnDestroy {
     });
 
     editor.onDidChangeCursorSelection(e => {
-      if (this.currentUser) {
+      if (this.currentUser && !this.applyingDatabaseCode) {
         this.currentUser.selection.begin.column = e.selection.startColumn;
         this.currentUser.selection.begin.lineNumber = e.selection.startLineNumber;
         this.currentUser.selection.end.column = e.selection.endColumn;
@@ -211,6 +170,7 @@ export class EditorComponent implements OnInit, OnDestroy {
       if (this.codeRef && !this.applyingDatabaseCode) {
         set(this.codeRef, editor.getValue());
       }
+      this.updateUserOverlays();
     });
   }
 
@@ -228,14 +188,38 @@ export class EditorComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async getCode(): Promise<string> {
-    return (await get(this.codeRef!)).val() ?? this.defaultCode;
+  private leaveRoom() {
+    this.roomSubscriptions.forEach(unsubscribe => unsubscribe());
+    this.roomSubscriptions = [];
+    this.unloadNotification();
+    this.currentUser = undefined;
+    this.usersMap.forEach(user => this.removeStyles(user.code));
+    this.usersMap.clear();
+    this.updateUserOverlays();
   }
 
-  private updateUserOverlays(usersMap: Map<string, User>) {
+  private updateRemoteUser(code: string | null, user: User) {
+    if (!user || !code || code === this.participantCode || !/^[a-zA-Z0-9_-]+$/.test(code)) {
+      return;
+    }
+
+    const previousUser = this.usersMap.get(code);
+    if (!previousUser || previousUser.color !== user.color) {
+      this.removeStyles(code);
+      this.addStyles({ ...user, code });
+    }
+    this.usersMap.set(code, { ...user, code });
+    this.updateUserOverlays();
+  }
+
+  private updateUserOverlays() {
+    if (!this.editor?.getModel()) {
+      return;
+    }
+
     const decorations: monaco.editor.IModelDeltaDecoration[] = [];
 
-    usersMap.forEach(user => {
+    this.usersMap.forEach(user => {
       if (user.code === this.currentUser?.code) {
         return;
       }
@@ -250,14 +234,15 @@ export class EditorComponent implements OnInit, OnDestroy {
             position.lineNumber,
             position.column),
           options: {
-            className: `cursor-${user.code}`
+            beforeContentClassName: `cursor-${user.code}`,
+            hoverMessage: { value: user.name ?? '' }
           }
         });
       }
 
       const selection = user.selection;
 
-      if (selection) {
+      if (selection?.begin?.lineNumber > 0 && selection?.end?.lineNumber > 0) {
         decorations.push({
           range: new monaco.Range(
             selection.begin.lineNumber,
@@ -284,7 +269,8 @@ export class EditorComponent implements OnInit, OnDestroy {
   }
 
   private addStyles(user: User) {
-    const styles = `.cursor-${user.code} { border: 1px solid ${user.color}; } .cursor-${user.code}::after { content: '${user.name}'; position: absolute; top: 20px; left: 0; background-color: ${user.color}; color: white; padding: 1px; border: 1px solid ${user.color}; border-radius: 1px; font-size: 10px; line-height: 10px; white-space: nowrap; z-index: 1000; animation: fadeOut 3s forwards; } .highlight-${user.code} { border: 1px solid ${user.color}; background-color: ${user.color}; }`;
+    const color = this.colors.get(user.color) ?? Colors.red;
+    const styles = `.cursor-${user.code} { border-left: 2px solid ${color}; margin-right: -2px; } .highlight-${user.code} { background-color: ${color}; opacity: 0.35; }`;
     const styleSheet = this.renderer.createElement('style');
     styleSheet.id = `styles-${user.code}`;
     styleSheet.type = 'text/css';
