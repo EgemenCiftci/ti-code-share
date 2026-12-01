@@ -1,11 +1,36 @@
-.color-box {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-right: 8px;
-    border: 1px solid #000;
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(16px, 5vw, 48px);
 }
 
-.cancel-button {
-    margin-left: 8px;
+.settings-card {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding: clamp(16px, 5vw, 30px);
+  border: 1px solid #29364b;
+  border-radius: 14px;
+  background: #151f30;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+}
+
+.color-box {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 10px;
 }
